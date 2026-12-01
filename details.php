@@ -230,12 +230,18 @@ if ($job['type'] === 'Part-time') {
                     <p class="text-sm text-gray-600 leading-relaxed mb-5">
                         <?= e($job['company_description'] ?: 'Informasi perusahaan belum tersedia.') ?>
                     </p>
+                    <div class="space-y-2.5">
+                        <a href="apply.php?id=<?= (int)$job['id'] ?>"
+                        class="block w-full text-center bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 rounded-lg text-sm transition">
+                        <i class="fa-solid fa-paper-plane mr-1.5 text-xs"></i>
+                        Lamar Sekarang
+                        </a>
 
-                    <a href="index.php"
-                       class="block w-full text-center bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 rounded-lg text-sm transition">
-                        Lihat Lowongan Lainnya
-                    </a>
-
+                        <a href="index.php"
+                        class="block w-full text-center bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 rounded-lg text-sm transition">
+                            Lihat Lowongan Lainnya
+                        </a>
+                    </div>
                 </div>
 
             </div>
