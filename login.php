@@ -21,7 +21,7 @@
         </div>
 
         <!-- Form Login -->
-        <form action="#" method="POST" class="space-y-5">
+        <form action="auth/login_process.php" method="POST" class="space-y-5">
             <div>
                 <label for="email" class="block text-sm font-medium text-gray-700 mb-1.5">Email</label>
                 <div class="relative">

@@ -1,17 +1,49 @@
 <?php
+session_start();
+
 // Menghubungkan ke database
 include 'koneksi.php';
 
-// Mengambil data lowongan kerja aktif beserta nama perusahaannya
-$query = "SELECT j.id, j.title, j.type, j.location, j.salary_min, j.salary_max, 
+$isLoggedIn = isset($_SESSION['user_id']);
+$userName = $_SESSION['user_name'] ?? '';
+$userRole = $_SESSION['user_role'] ?? '';
+
+
+// Mengambil parameter pencarian dari URL
+$keyword = trim($_GET['keyword'] ?? '');
+$location = trim($_GET['location'] ?? '');
+
+// Menyiapkan pola pencarian
+$keywordSearch = '%' . $keyword . '%';
+$locationSearch = '%' . $location . '%';
+
+// Mengambil lowongan aktif sesuai pencarian
+$query = "SELECT j.id, j.title, j.type, j.location, j.salary_min, j.salary_max,
                  c.name AS company_name, c.logo, k.name AS category_name
           FROM jobs j
           JOIN companies c ON c.id = j.company_id
           LEFT JOIN job_categories k ON k.id = j.category_id
           WHERE j.status = 'active'
+          AND (
+              j.title LIKE ?
+              OR c.name LIKE ?
+              OR k.name LIKE ?
+          )
+          AND j.location LIKE ?
           ORDER BY j.created_at DESC";
 
-$result = mysqli_query($conn, $query);
+$stmt = $conn->prepare($query);
+$stmt->bind_param(
+    "ssss",
+    $keywordSearch,
+    $keywordSearch,
+    $keywordSearch,
+    $locationSearch
+);
+$stmt->execute();
+
+$result = $stmt->get_result();
+
 ?>
 
 <!DOCTYPE html>
@@ -39,9 +71,33 @@ $result = mysqli_query($conn, $query);
                 <a href="#" class="hover:text-indigo-600">Perusahaan</a>
                 <a href="#" class="hover:text-indigo-600">Bantuan</a>
             </nav>
-            <div>
-                <a href="#" class="bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-indigo-700 transition">Masuk</a>
-                <a href="manage-jobs.php" class="bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-indigo-700 transition">Buat Lowongan</a>
+            <div class="flex items-center gap-3">
+                <?php if ($isLoggedIn): ?>
+
+                    <span class="text-sm font-medium text-gray-700">
+                        Halo, <?= htmlspecialchars($userName) ?>!
+                    </span>
+
+                    <?php if ($userRole === 'admin'): ?>
+                        <a href="manage-jobs.php"
+                        class="bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-indigo-700 transition">
+                            Buat Lowongan
+                        </a>
+                    <?php endif; ?>
+
+                    <a href="auth/logout.php"
+                    class="border border-gray-300 text-gray-700 px-4 py-2 rounded-lg text-sm font-medium hover:bg-gray-100 transition">
+                        Keluar
+                    </a>
+
+                <?php else: ?>
+
+                    <a href="login.php"
+                    class="bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-indigo-700 transition">
+                        Masuk
+                    </a>
+
+                <?php endif; ?>
             </div>
         </div>
     </header>
@@ -49,26 +105,80 @@ $result = mysqli_query($conn, $query);
     <!-- Hero Section / Bagian Pencarian -->
     <section class="bg-indigo-700 text-white py-16 px-4 text-center">
         <div class="max-w-3xl mx-auto">
-            <h1 class="text-3xl md:text-4xl font-extxl font-bold mb-4">Temukan Karier Impian Anda Bersama LearnHire</h1>
-            <p class="text-indigo-100 mb-8">Ribuan lowongan pekerjaan dari perusahaan teknologi ternama menanti Anda.</p>
-            
-            <!-- Kotak Pencarian Sederhana -->
-            <div class="bg-white p-2 rounded-xl shadow-lg flex flex-col md:flex-row gap-2">
+            <h1 class="text-3xl md:text-4xl font-bold mb-4">
+                Temukan Karier Impian Anda Bersama LearnHire
+            </h1>
+
+            <p class="text-indigo-100 mb-8">
+                Ribuan lowongan pekerjaan dari perusahaan teknologi ternama menanti Anda.
+            </p>
+
+            <!-- Kotak Pencarian -->
+            <form action="index.php" method="GET"
+                class="bg-white p-2 rounded-xl shadow-lg flex flex-col md:flex-row gap-2">
+
                 <div class="flex items-center px-3 py-2 flex-1 border-b md:border-b-0 md:border-r border-gray-200">
                     <i class="fa-solid fa-magnifying-glass text-gray-400 mr-2"></i>
-                    <input type="text" placeholder="Posisi atau keahlian (contoh: Frontend)" class="w-full focus:outline-none text-gray-700 text-sm">
+                    <input
+                        type="text"
+                        name="keyword"
+                        value="<?= htmlspecialchars($keyword) ?>"
+                        placeholder="Posisi atau keahlian (contoh: Frontend)"
+                        class="w-full focus:outline-none text-gray-700 text-sm">
                 </div>
+
                 <div class="flex items-center px-3 py-2 flex-1">
                     <i class="fa-solid fa-location-dot text-gray-400 mr-2"></i>
-                    <input type="text" placeholder="Lokasi (contoh: Jakarta)" class="w-full focus:outline-none text-gray-700 text-sm">
+                    <input
+                        type="text"
+                        name="location"
+                        value="<?= htmlspecialchars($location) ?>"
+                        placeholder="Lokasi (contoh: Jakarta)"
+                        class="w-full focus:outline-none text-gray-700 text-sm">
                 </div>
-                <button class="bg-indigo-600 text-white px-6 py-3 rounded-lg font-medium hover:bg-indigo-700 transition text-sm">Cari Lowongan</button>
-            </div>
+
+                <button
+                    type="submit"
+                    class="bg-indigo-600 text-white px-6 py-3 rounded-lg font-medium hover:bg-indigo-700 transition text-sm">
+                    Cari Lowongan
+                </button>
+
+            </form>
         </div>
     </section>
 
     <!-- Daftar Lowongan Pekerjaan -->
     <main class="max-w-7xl mx-auto px-4 py-12">
+        <?php if (isset($_GET['success'])): ?>
+
+            <?php if ($_GET['success'] === 'created'): ?>
+                <div class="bg-green-100 text-green-700 px-5 py-3 rounded-lg mb-6 text-sm">
+                    <i class="fa-solid fa-circle-check mr-2"></i>
+                    Lowongan berhasil ditambahkan!
+                </div>
+
+            <?php elseif ($_GET['success'] === 'updated'): ?>
+                <div class="bg-green-100 text-green-700 px-5 py-3 rounded-lg mb-6 text-sm">
+                    <i class="fa-solid fa-circle-check mr-2"></i>
+                    Lowongan berhasil diperbarui!
+                </div>
+            <?php endif; ?>
+
+        <?php endif; ?>
+
+        <?php if (isset($_GET['deleted'])): ?>
+            <div class="bg-green-100 text-green-700 px-5 py-3 rounded-lg mb-6 text-sm">
+                <i class="fa-solid fa-circle-check mr-2"></i>
+                Lowongan berhasil dihapus!
+            </div>
+        <?php endif; ?>
+
+        <?php if (isset($_GET['delete_error'])): ?>
+            <div class="bg-red-100 text-red-700 px-5 py-3 rounded-lg mb-6 text-sm">
+                <i class="fa-solid fa-circle-exclamation mr-2"></i>
+                Gagal menghapus lowongan.
+            </div>
+        <?php endif; ?>
         <div class="flex justify-between items-center mb-6">
             <h2 class="text-xl font-bold text-gray-900">Lowongan Pekerjaan Terbaru</h2>
             <span class="text-sm text-gray-500">Menampilkan lowongan aktif</span>
@@ -110,12 +220,45 @@ $result = mysqli_query($conn, $query);
 
                         <div class="pt-4 border-t border-gray-100 flex items-center justify-between">
                             <span class="text-xs text-gray-400">LearnHire Partner</span>
-                            <a href="details.php" class="bg-indigo-50 text-indigo-600 hover:bg-indigo-600 hover:text-white px-4 py-2 rounded-lg text-xs font-semibold transition">Lihat Detail</a>
+
+                            <div class="flex items-center gap-2">
+                                <a href="details.php?id=' . (int)$row['id'] . '"
+                                    class="bg-indigo-50 text-indigo-600 hover:bg-indigo-600 hover:text-white px-4 py-2 rounded-lg text-xs font-semibold transition">
+                                    Lihat Detail
+                                </a>
+                                ' . ($userRole === 'admin' ? '
+                                <a href="manage-jobs.php?id=' . (int)$row['id'] . '"
+                                    class="bg-yellow-100 text-yellow-700 hover:bg-yellow-200 px-3 py-2 rounded-lg text-xs font-semibold transition">
+                                    <i class="fa-solid fa-pen"></i> Edit
+                                </a>
+
+                                <form action="auth/delete_job.php" method="POST"
+                                    onsubmit="return confirm(\'Yakin ingin menghapus lowongan ini?\')">
+
+                                    <input type="hidden" name="job_id" value="' . (int)$row['id'] . '">
+
+                                    <button type="submit"
+                                        class="bg-red-100 text-red-700 hover:bg-red-200 px-3 py-2 rounded-lg text-xs font-semibold transition">
+                                        <i class="fa-solid fa-trash"></i> Hapus
+                                    </button>
+
+                                </form>
+                                ' : '') . '
+                            </div>
                         </div>
+
                     </div>';
                 }
             } else {
-                echo '<p class="col-span-3 text-center text-gray-500 py-10">Belum ada lowongan pekerjaan yang tersedia.</p>';
+                echo '<p class="col-span-3 text-center text-gray-500 py-10">';
+
+                if ($keyword !== '' || $location !== '') {
+                    echo 'Tidak ada lowongan yang cocok dengan pencarian Anda.';
+                } else {
+                    echo 'Belum ada lowongan pekerjaan yang tersedia.';
+                }
+
+                echo '</p>';
             }
             ?>
         </div>
