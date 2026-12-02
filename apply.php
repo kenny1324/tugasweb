@@ -1,3 +1,54 @@
+<?php
+session_start();
+
+require_once 'koneksi.php';
+
+// Check login status
+$isLoggedIn = isset($_SESSION['user_id']);
+$userName = $_SESSION['user_name'] ?? '';
+$userRole = $_SESSION['user_role'] ?? '';
+
+// Get job ID
+$jobId = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
+
+if (!$jobId || $jobId <= 0) {
+    die("ID lowongan tidak valid.");
+}
+
+// Retrieve job information
+$query = "
+    SELECT
+        j.id,
+        j.title,
+        j.type,
+        j.location,
+        c.name AS company_name
+    FROM jobs j
+    JOIN companies c ON c.id = j.company_id
+    WHERE j.id = ? AND j.status = 'active'
+";
+
+$stmt = $conn->prepare($query);
+$stmt->bind_param("i", $jobId);
+$stmt->execute();
+
+$result = $stmt->get_result();
+$job = $result->fetch_assoc();
+
+if (!$job) {
+    die("Lowongan tidak ditemukan atau sudah ditutup.");
+}
+
+// Escape output
+function e($value) {
+    return htmlspecialchars(
+        (string)($value ?? ''),
+        ENT_QUOTES,
+        'UTF-8'
+    );
+}
+?>
+
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -17,10 +68,33 @@
                 <span class="text-xl font-bold text-gray-900">Learn<span class="text-indigo-600">Hire</span></span>
             </a>
             <div class="flex items-center space-x-4">
-                <a href="details.php" class="text-sm font-medium text-gray-600 hover:text-indigo-600 transition">
-                    <i class="fa-solid fa-arrow-left mr-1 text-xs"></i> Kembali ke Detail Lowongan
+
+                <a href="details.php?id=<?= (int)$job['id'] ?>"
+                class="text-sm font-medium text-gray-600 hover:text-indigo-600 transition">
+                    <i class="fa-solid fa-arrow-left mr-1 text-xs"></i>
+                    Kembali ke Detail Lowongan
                 </a>
-                <a href="login.php" class="bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-indigo-700 transition">Masuk</a>
+
+                <?php if ($isLoggedIn): ?>
+
+                    <span class="text-sm font-medium text-gray-700">
+                        Halo, <?= e($userName) ?>!
+                    </span>
+
+                    <a href="auth/logout.php"
+                    class="border border-gray-300 text-gray-700 px-4 py-2 rounded-lg text-sm font-medium hover:bg-gray-100 transition">
+                        Keluar
+                    </a>
+
+                <?php else: ?>
+
+                    <a href="login.php"
+                    class="bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-indigo-700 transition">
+                        Masuk
+                    </a>
+
+                <?php endif; ?>
+
             </div>
         </div>
     </header>
@@ -32,13 +106,17 @@
         <div class="bg-indigo-50 border border-indigo-100 rounded-2xl p-5 mb-6 flex items-center justify-between">
             <div>
                 <span class="text-xs font-semibold uppercase tracking-wider text-indigo-600">Melamar Posisi</span>
-                <h1 class="text-xl font-bold text-gray-900 mt-0.5">Frontend Developer</h1>
+                <h1 class="text-xl font-bold text-gray-900 mt-0.5">
+                    <?= e($job['title']) ?>
+                </h1>
+
                 <p class="text-sm text-gray-600 mt-0.5">
-                    <i class="fa-regular fa-building text-gray-400 mr-1"></i> Tokopedia • Jakarta Selatan
+                    <i class="fa-regular fa-building text-gray-400 mr-1"></i>
+                    <?= e($job['company_name']) ?> • <?= e($job['location']) ?>
                 </p>
             </div>
             <span class="hidden sm:inline-block bg-white text-indigo-600 text-xs font-semibold px-3 py-1.5 rounded-full border border-indigo-100">
-                Full-time
+                <?= e($job['type']) ?>
             </span>
         </div>
 
@@ -51,7 +129,7 @@
 
             <form action="#" method="POST" class="space-y-5">
                 <!-- Input Tersembunyi untuk ID Lowongan (Nanti diisi PHP oleh Backend) -->
-                <input type="hidden" name="job_id" value="1">
+                <input type="hidden" name="job_id" value="<?= (int)$job['id'] ?>">
 
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
@@ -88,7 +166,10 @@
                 </div>
 
                 <div class="pt-3 border-t border-gray-100 flex items-center justify-end gap-3">
-                    <a href="details.php" class="px-5 py-2.5 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-100 transition">Batal</a>
+                    <a href="details.php?id=<?= (int)$job['id'] ?>"
+                    class="px-5 py-2.5 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-100 transition">
+                        Batal
+                    </a>
                     <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-6 py-2.5 rounded-lg text-sm transition shadow-sm">
                         <i class="fa-solid fa-paper-plane mr-1.5 text-xs"></i> Kirim Lamaran
                     </button>
